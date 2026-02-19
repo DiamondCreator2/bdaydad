@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Happy Birthday Dad: The Patent Fisher</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;700&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #87CEEB; /* Sky blue */
+            font-family: 'Roboto Slab', serif;
+            touch-action: none; /* Prevent pull-to-refresh on mobile */
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .hud {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            color: white;
+            text-shadow: 2px 2px 0 #000;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        #start-screen, #game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+            color: white;
+            text-align: center;
+            z-index: 10;
+        }
+
+        h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            color: #FFD700; /* Gold */
+            text-shadow: 3px 3px 0 #000;
+        }
+
+        p {
+            font-size: 20px;
+            max-width: 600px;
+            line-height: 1.5;
+            margin: 10px 20px;
+        }
+
+        .btn {
+            margin-top: 30px;
+            padding: 15px 40px;
+            font-size: 24px;
+            background: #FF5722;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #bf360c;
+            transition: transform 0.1s;
+            font-family: 'Roboto Slab', serif;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #bf360c;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+            font-size: 16px;
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 10px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #message-area {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 28px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 0 #000;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            width: 100%;
+            text-align: center;
+        }
+
+        /* Mobile controls overlay */
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            height: 150px;
+            display: none; /* Shown via JS if touch detected */
+            pointer-events: auto;
+            z-index: 5;
+        }
+        
+        .touch-btn {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+            color: white;
+            user-select: none;
+            border: 2px solid white;
+        }
+
+        #btn-left { left: 20px; bottom: 20px; }
+        #btn-right { left: 120px; bottom: 20px; }
+        #btn-drop { right: 20px; bottom: 20px; width: 100px; height: 100px; background: rgba(255, 87, 34, 0.5); }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        <div class="hud">
+            <div id="score-display">Billables: $0</div>
+            <div id="time-display">Time: 60</div>
+        </div>
+        <div id="message-area"></div>
+    </div>
+
+    <div id="start-screen">
+        <h1>Happy Birthday Dad!</h1>
+        <p>Welcome to the Sea of Innovation.</p>
+        <p>You are the Captain of the <i>IP Cruiser</i>.</p>
+        <p>Catch high-value patent assets. Avoid Prior Art and Trolls!</p>
+        
+        <div class="legend">
+            <div class="legend-item">💡 Idea ($50)</div>
+            <div class="legend-item">📜 Patent ($150)</div>
+            <div class="legend-item">💰 Royalties ($300)</div>
+            <div class="legend-item">🧟 Patent Troll ($-200)</div>
+            <div class="legend-item">🗑️ Prior Art ($-50)</div>
+        </div>
+
+        <button class="btn" onclick="startGame()">Start Fishing</button>
+    </div>
+
+    <div id="game-over-screen" class="hidden">
+        <h1>Case Closed!</h1>
+        <p id="final-score-msg">Total Billables: $0</p>
+        <p id="birthday-msg" style="color: #87CEEB; font-size: 24px; margin-top: 10px;"></p>
+        <button class="btn" onclick="startGame()">File Another Case</button>
+    </div>
+
+    <div id="mobile-controls">
+        <div id="btn-left" class="touch-btn">⬅️</div>
+        <div id="btn-right" class="touch-btn">➡️</div>
+        <div id="btn-drop" class="touch-btn">🎣</div>
+    </div>
+
+<script>
+    // --- Configuration ---
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const GAME_DURATION = 60; // Seconds
+
+    // Game State
+    let gameState = 'MENU'; // MENU, PLAYING, GAMEOVER
+    let lastTime = 0;
+    let score = 0;
+    let timeLeft = GAME_DURATION;
+    let particles = [];
+    
+    // Inputs
+    const keys = {
+        ArrowLeft: false,
+        ArrowRight: false,
+        ArrowDown: false,
+        Space: false
+    };
+
+    // --- Assets (Emojis) ---
+    const SPRITES = {
+        boat: '🛥️',
+        player: '👨‍⚖️',
+        hook: '🪝',
+        fish: [
+            { type: 'idea', emoji: '💡', score: 50, speed: 2, depth: [100, 300], weight: 30, text: "Bright Idea!" },
+            { type: 'patent', emoji: '📜', score: 150, speed: 1.5, depth: [200, 500], weight: 20, text: "Patent Granted!" },
+            { type: 'money', emoji: '💰', score: 300, speed: 2.5, depth: [300, 600], weight: 10, text: "Big Settlement!" },
+            { type: 'troll', emoji: '🧟', score: -200, speed: 1.2, depth: [150, 550], weight: 15, text: "Patent Troll!" },
+            { type: 'trash', emoji: '🗑️', score: -50, speed: 1, depth: [400, 600], weight: 25, text: "Prior Art..." },
+        ]
+    };
+
+    // --- Game Objects ---
+    const boat = {
+        x: 0,
+        y: 100,
+        width: 80,
+        height: 60,
+        speed: 300 // px per second
+    };
+
+    const hook = {
+        x: 0,
+        y: 0,
+        state: 'IDLE', // IDLE, DROPPING, RETRACTING, CAUGHT
+        length: 0,
+        maxLength: 0,
+        dropSpeed: 200,
+        retractSpeed: 300,
+        caughtItem: null
+    };
+
+    let fishes = [];
+
+    // --- Resize Logic ---
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        boat.y = canvas.height * 0.2; // Water level
+        hook.maxLength = canvas.height - boat.y - 20;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- Input Handling ---
+    window.addEventListener('keydown', (e) => {
+        if(e.code === 'Space') keys.Space = true;
+        if(keys.hasOwnProperty(e.code)) keys[e.code] = true;
+    });
+    
+    window.addEventListener('keyup', (e) => {
+        if(e.code === 'Space') keys.Space = false;
+        if(keys.hasOwnProperty(e.code)) keys[e.code] = false;
+    });
+
+    // Mouse Click to Cast
+    canvas.addEventListener('mousedown', (e) => {
+        if (gameState === 'PLAYING' && hook.state === 'IDLE') {
+            hook.state = 'DROPPING';
+        }
+    });
+
+    // Touch Support
+    const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    if (isTouchDevice) {
+        document.getElementById('mobile-controls').style.display = 'block';
+        
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnDrop = document.getElementById('btn-drop');
+
+        const handleTouch = (btn, key, val) => {
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+        };
+
+        handleTouch(btnLeft, 'ArrowLeft');
+        handleTouch(btnRight, 'ArrowRight');
+        handleTouch(btnDrop, 'ArrowDown'); // Maps to drop logic
+    }
+
+    // --- Game Logic ---
+
+    function spawnFish() {
+        // Find a random fish type based on weights (simple random for now)
+        const rand = Math.random() * 100;
+        let cumulative = 0;
+        let selectedType = SPRITES.fish[0];
+        
+        for(let f of SPRITES.fish) {
+            cumulative += f.weight;
+            if(rand <= cumulative) {
+                selectedType = f;
+                break;
+            }
+        }
+
+        // Determine direction
+        const goRight = Math.random() > 0.5;
+        const startX = goRight ? -50 : canvas.width + 50;
+        
+        // Random depth within range
+        const depthRange = selectedType.depth[1] - selectedType.depth[0];
+        const y = boat.y + selectedType.depth[0] + Math.random() * depthRange;
+
+        fishes.push({
+            x: startX,
+            y: Math.min(y, canvas.height - 50),
+            type: selectedType,
+            dir: goRight ? 1 : -1,
+            speed: selectedType.speed * (50 + Math.random() * 50) // Variance in speed
+        });
+    }
+
+    function startGame() {
+        score = 0;
+        timeLeft = GAME_DURATION;
+        fishes = [];
+        particles = [];
+        boat.x = canvas.width / 2;
+        hook.state = 'IDLE';
+        hook.length = 0;
+        hook.caughtItem = null;
+        
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-over-screen').classList.add('hidden');
+        document.getElementById('score-display').innerText = "Billables: $0";
+        gameState = 'PLAYING';
+        
+        // Initial fish spawn
+        for(let i=0; i<8; i++) spawnFish();
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function gameOver() {
+        gameState = 'GAMEOVER';
+        document.getElementById('game-over-screen').classList.remove('hidden');
+        document.getElementById('final-score-msg').innerText = `Total Billables Generated: $${score}`;
+        
+        const bdayMsg = document.getElementById('birthday-msg');
+        if (score > 1000) {
+            bdayMsg.innerText = "Incredible work, Dad! Partner level performance! 🎂";
+        } else if (score > 500) {
+            bdayMsg.innerText = "Great job, Dad! Have a wonderful Birthday! 🎈";
+        } else {
+            bdayMsg.innerText = "Happy Birthday Dad! Even the best have slow days at the office. 🎉";
+        }
+    }
+
+    function showMessage(text, color) {
+        const msgArea = document.getElementById('message-area');
+        msgArea.innerText = text;
+        msgArea.style.color = color || 'white';
+        msgArea.style.opacity = 1;
+        msgArea.style.top = '20%'; // Reset position
+        
+        // Simple animation
+        let opacity = 1;
+        let top = 20;
+        const anim = setInterval(() => {
+            opacity -= 0.02;
+            top -= 0.2;
+            msgArea.style.opacity = opacity;
+            msgArea.style.top = top + '%';
+            if(opacity <= 0) clearInterval(anim);
+        }, 30);
+    }
+
+    function createParticles(x, y, count, color) {
+        for(let i=0; i<count; i++) {
+            particles.push({
+                x: x,
+                y: y,
+                vx: (Math.random() - 0.5) * 10,
+                vy: (Math.random() - 0.5) * 10,
+                life: 1.0,
+                color: color || '#FFF'
+            });
+        }
+    }
+
+    function update(dt) {
+        if (gameState !== 'PLAYING') return;
+
+        // Time
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+            timeLeft = 0;
+            gameOver();
+        }
+        document.getElementById('time-display').innerText = `Time: ${Math.ceil(timeLeft)}`;
+
+        // Boat Movement
+        if (hook.state === 'IDLE' || hook.state === 'RETRACTING' || hook.state === 'CAUGHT') {
+            // Allow movement unless dropping? Actually better to lock movement when line is out usually.
+            // Let's allow movement only when IDLE for difficulty.
+            if (hook.state === 'IDLE') {
+                if (keys.ArrowLeft) boat.x -= boat.speed * dt;
+                if (keys.ArrowRight) boat.x += boat.speed * dt;
+                
+                // Clamp boat
+                if (boat.x < 30) boat.x = 30;
+                if (boat.x > canvas.width - 30) boat.x = canvas.width - 30;
+            }
+        }
+
+        // Hook Logic
+        const hookOriginX = boat.x;
+        const hookOriginY = boat.y + 20;
+
+        // Trigger Drop
+        if (hook.state === 'IDLE' && (keys.ArrowDown || keys.Space)) {
+            hook.state = 'DROPPING';
+        }
+
+        if (hook.state === 'DROPPING') {
+            hook.length += hook.dropSpeed * dt;
+            hook.x = hookOriginX; // Line goes straight down from where it started dropping? 
+            // Usually in fishing games, line moves with boat if not deep, but simple physics: line x stays at drop x.
+            // Let's keep line attached to boat x for simpler visual, but disable movement.
+            hook.x = boat.x; 
+
+            if (hook.length >= hook.maxLength) {
+                hook.state = 'RETRACTING';
+            }
+        } else if (hook.state === 'RETRACTING' || hook.state === 'CAUGHT') {
+            let speed = hook.retractSpeed;
+            if (hook.state === 'CAUGHT') speed *= 0.7; // Slower with fish
+
+            hook.length -= speed * dt;
+            hook.x = boat.x;
+
+            if (hook.length <= 0) {
+                hook.length = 0;
+                // Process Catch
+                if (hook.state === 'CAUGHT' && hook.caughtItem) {
+                    const item = hook.caughtItem;
+                    score += item.type.score;
+                    document.getElementById('score-display').innerText = `Billables: $${score}`;
+                    
+                    // Visual feedback
+                    showMessage(item.type.text, item.type.score > 0 ? '#4CAF50' : '#FF5252');
+                    createParticles(boat.x, boat.y, 10, '#FFD700');
+                    
+                    // Remove fish from array completely (it was just hidden/attached)
+                    // (It's already removed from fishes array when caught, stored in hook.caughtItem)
+                }
+                hook.caughtItem = null;
+                hook.state = 'IDLE';
+            }
+        }
+
+        const hookY = hookOriginY + hook.length;
+
+        // Fish Logic
+        // Spawn
+        if (Math.random() < 0.02) spawnFish();
+
+        // Update Fishes
+        for (let i = fishes.length - 1; i >= 0; i--) {
+            let f = fishes[i];
+            f.x += f.speed * f.dir * dt;
+
+            // Despawn
+            if ((f.dir === 1 && f.x > canvas.width + 100) || (f.dir === -1 && f.x < -100)) {
+                fishes.splice(i, 1);
+                continue;
+            }
+
+            // Collision with Hook
+            if (hook.state === 'DROPPING') {
+                // Simple box/distance check
+                const dx = Math.abs(f.x - hook.x);
+                const dy = Math.abs(f.y - hookY);
+                
+                if (dx < 30 && dy < 30) {
+                    // CAUGHT!
+                    hook.state = 'CAUGHT';
+                    hook.caughtItem = f;
+                    createParticles(f.x, f.y, 5, '#FFF');
+                    fishes.splice(i, 1); // Remove from swimming list
+                }
+            }
+        }
+
+        // Particles
+        for(let i=particles.length-1; i>=0; i--) {
+            let p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= dt * 2;
+            if(p.life <= 0) particles.splice(i, 1);
+        }
+    }
+
+    function draw() {
+        // Clear
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Sky
+        const gradientSky = ctx.createLinearGradient(0, 0, 0, boat.y);
+        gradientSky.addColorStop(0, "#87CEEB");
+        gradientSky.addColorStop(1, "#E0F7FA");
+        ctx.fillStyle = gradientSky;
+        ctx.fillRect(0,0, canvas.width, boat.y);
+
+        // Water
+        const gradientWater = ctx.createLinearGradient(0, boat.y, 0, canvas.height);
+        gradientWater.addColorStop(0, "#0288D1"); // Surface
+        gradientWater.addColorStop(1, "#01579B"); // Deep
+        ctx.fillStyle = gradientWater;
+        ctx.fillRect(0, boat.y, canvas.width, canvas.height - boat.y);
+
+        // Sun
+        ctx.fillStyle = "#FFEB3B";
+        ctx.beginPath();
+        ctx.arc(canvas.width - 50, 50, 30, 0, Math.PI*2);
+        ctx.fill();
+
+        // Boat Line
+        ctx.beginPath();
+        ctx.moveTo(boat.x, boat.y + 20); // Rod tip roughly
+        ctx.lineTo(boat.x, boat.y + 20 + hook.length);
+        ctx.strokeStyle = "rgba(0,0,0,0.5)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Hook
+        const hookY = boat.y + 20 + hook.length;
+        ctx.font = "30px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        
+        // If caught something, draw it on the hook
+        if (hook.state === 'CAUGHT' && hook.caughtItem) {
+            ctx.fillText(hook.caughtItem.type.emoji, boat.x, hookY + 10);
+        } else {
+            ctx.fillText(SPRITES.hook, boat.x, hookY);
+        }
+
+        // Boat & Player
+        // Draw Boat
+        ctx.font = "60px Arial";
+        ctx.fillText(SPRITES.boat, boat.x, boat.y);
+        // Draw Player slightly above boat
+        ctx.font = "40px Arial";
+        ctx.fillText(SPRITES.player, boat.x, boat.y - 25);
+
+        // Fishes
+        for (let f of fishes) {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            // Flip emoji if swimming left
+            if (f.dir === 1) {
+                ctx.scale(-1, 1); 
+            }
+            ctx.font = "30px Arial";
+            ctx.fillText(f.type.emoji, 0, 0);
+            ctx.restore();
+        }
+
+        // Particles
+        for(let p of particles) {
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    function gameLoop(timestamp) {
+        let dt = (timestamp - lastTime) / 1000;
+        if (isNaN(dt)) dt = 0;
+        lastTime = timestamp;
+
+        // Cap dt to prevent huge jumps if tab is inactive
+        if (dt > 0.1) dt = 0.1;
+
+        update(dt);
+        draw();
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Start with a render so it's not blank
+    resize();
+    draw();
+
+</script>
+</body>
+</html>
